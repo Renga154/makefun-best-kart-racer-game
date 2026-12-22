@@ -1,61 +1,28 @@
-// Every tuning number and colour in one place. The playfield is a fixed 1280x720 logical area;
-// the renderer scales it to the window, so no rule below depends on the screen size.
-
-export const FIELD = { width: 1280, height: 720, groundY: 664 };
-
-/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
+export const FIELD = { width: 1280, height: 720 };
 export const STEP = 1 / 60;
-
-export const PLAYER = {
-  width: 72,
-  height: 24,
-  speed: 560,
-  invulnerable: 1.5,
-};
-
-export const LIVES = 3;
-
-export const BLOCK = {
-  minWidth: 40,
-  maxWidth: 110,
-  height: 36,
-  speed: 240,
-  speedPerLevel: 30,
-  speedJitter: 90,
-  interval: 0.55,
-  intervalScale: 0.88,
-  minInterval: 0.14,
-  dodgePoints: 1,
-};
-
-export const COIN = {
-  size: 24,
-  speed: 190,
-  speedPerLevel: 14,
-  interval: 1.4,
-  intervalJitter: 0.8,
-  points: 10,
-};
-
-/** Seconds of play per level, and the last level: speeds and spawn rates stop growing there. */
-export const LEVEL = { seconds: 12, max: 12 };
-
-/** How many falling things can exist at once; the pool is allocated once, at boot. */
-export const POOL_SIZE = 64;
-
-export const PALETTE = {
-  backdrop: '#11141b',
-  sky: '#1b1f2a',
-  ground: '#2a3040',
-  player: '#4fc3f7',
-  block: '#e5534b',
-  coin: '#f2c94c',
-  panel: '#252b38',
-  text: '#eef1f5',
-  muted: '#8b93a3',
-};
-
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-
-/** Where the best score is kept between visits (this browser only). */
-export const BEST_KEY = 'block-dodger.best';
+export const LAPS = 3;
+export const ROAD = 176;
+export const MAX_SPEED = 370;
+export const BOOST_SPEED = 509;
+export const GRID = [4, 0, 1, 2, 3, 5];
+export const DRIVERS = [
+  // Name, chassis, shade, helmet stripe, bib and cruising speed
+  ['Pip', '#ff3549', '#b20d38', '#fff6dc', '07', MAX_SPEED],
+  ['Kiki', '#ff77ce', '#b32687', '#fff3fb', '21', 311],
+  ['Reef', '#20b8ff', '#1352ce', '#fff35a', '86', 304],
+  ['Miso', '#ffbd19', '#e47011', '#fffacd', '18', 301],
+  ['Zuri', '#8ae943', '#218a53', '#fff9dc', '45', 295],
+  ['Cosmo', '#a782ff', '#5a36bb', '#73fff0', '93', 307],
+];
+export const TURBO = 1, SLICK = 2, AEGIS = 3;
+export const ITEM_NAMES = ['NO ITEM', 'TURBO CAN', 'SLICK POD', 'AEGIS ORB'];
+export const INK = '#0b1b3b', SUN = '#ffde36', FOAM = '#fffdf2', AQUA = '#48f4ef';
+export const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi));
+export const angleDiff = a => Math.atan2(Math.sin(a), Math.cos(a));
+export const ordinal = n => ['', 'ST', 'ND', 'RD', 'TH', 'TH', 'TH'][n];
+export function clock(s) {
+  const ticks = Math.floor(s * 1000);
+  return String(Math.floor(ticks / 60000)).padStart(2, '0') + ':' +
+    String(Math.floor(ticks / 1000) % 60).padStart(2, '0') + '.' +
+    String(ticks % 1000).padStart(3, '0');
+}

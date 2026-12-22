@@ -1,141 +1,200 @@
-// Drawing only: the world's state and the current screen in, pixels out. The 1280x720 playfield
-// is scaled to fit the window and centred, the margin filled with the backdrop colour. Flat
-// rectangles and circles, canvas text for the HUD and the panels. Text that holds a number is
-// rebuilt only when the number changes, so a frame allocates nothing.
-import { FIELD, FONT, LIVES, PALETTE } from './config.js';
-import { KIND_COIN } from './world.js';
+import { AQUA, FOAM, INK, ITEM_NAMES, LAPS, ROAD, SUN, clock, ordinal } from './config.js';
+import { at, points } from './track.js';
+import { lap, order } from './world.js';
+import { bind, box, c, checker, chevron, dot, grad, line, oval, path, place, poly, pop, text } from './paint.js';
+import { drawIsland } from './island.js';
+import { drawRacers, itemIcon } from './karts.js';
+import { coverArt } from './cover.js';
+import { createRandom } from './random.js';
 
-export const SCREEN_TITLE = 'title';
-export const SCREEN_PLAY = 'play';
-export const SCREEN_PAUSED = 'paused';
-export const SCREEN_OVER = 'over';
-
-/** The panel's width; its height grows with its lines: room for the title, the lines and the prompt. */
-const PANEL = { width: 600, top: 134, line: 34, bottom: 70 };
-const LIFE_SIZE = 20;
-const LIFE_GAP = 8;
-
-function cachedLabel(prefix) {
-  let value = -1;
-  let text = '';
-  return function label(next) {
-    if (next !== value) {
-      value = next;
-      text = prefix + next;
-    }
-    return text;
-  };
+const NAVY = '#101f41', MIST = '#a3c9e4';
+function plate(x,y,w,h,r=16) {
+  box(x,y+4,w,h,r,'#0a173877');
+  box(x,y,w,h,r,NAVY,'#f1fffa',3);
 }
-
+function prompt(x,y,w,label,hot) {
+  place(x,y,0,hot?1.025:1);
+  c.transform(1,0,-.15,1,0,0);
+  box(-w/2,-29,w,74,16,INK,INK,7);
+  box(-w/2,-35,w,72,15,'#ef8a12',INK,7);
+  box(-w/2,-35,w,63,15,grad(-35,62,hot?'#ffffff':'#fff36a','#ffd318'));
+  line([-w/2+17,-30,w/2-18,-30],'#fffaca',3);
+  chevron(w/2-53,-3,1,INK);chevron(w/2-36,-3,1,INK);
+  text(label,-21,-4,25,INK,'center',1000);
+  pop();
+}
+function buttonIcon(x,y,type,muted,hot) {
+  place(x,y);
+  dot(0,3,23,'#17244283'); dot(0,0,22,hot?'#25507a':NAVY,FOAM,2.6);
+  if(type==='sound'){
+    poly([-12,-5,-7,-5,0,-11,0,11,-7,5,-12,5],FOAM);
+    if(!muted)path('M5 -5Q10 0 5 5 M9 -9Q18 0 9 9',null,FOAM,2.7);
+    else {line([5,-4,13,4],FOAM,2.5);line([5,4,13,-4],FOAM,2.5);}
+  } else {
+    box(-8,-9,5.7,18,1.5,FOAM);box(2,-9,5.7,18,1.5,FOAM);
+  }
+  pop();
+}
+function map(x,y,w,state) {
+  const ratio=w/3150;
+  function ribbon(stroke,width) {
+    c.beginPath();
+    for(const p of points)c.lineTo(x+p.x*ratio,y+(p.y-195)*ratio);
+    c.closePath();c.strokeStyle=stroke;c.lineWidth=width;c.stroke();
+  }
+  ribbon(INK,13);ribbon('#95d3e6',7);ribbon('#e9ffff',3);
+  const sx=x+1530*ratio,sy=y+2065*ratio;
+  checker(sx-5,sy-6,3,4,3.3);
+  if(state)for(const k of [...state.karts].reverse()){
+    const dx=x+k.x*ratio,dy=y+(k.y-195)*ratio;
+    if(!k.id)dot(dx,dy,9,SUN,INK,2);
+    dot(dx,dy,k.id?5:5.2,k.color,k.id?INK:FOAM,1.7);
+  }
+}
+function title(hot) {
+  coverArt();
+  prompt(323,463,450,'CLICK OR PRESS ENTER',hot);
+  poly([0,597,1280,597,1280,720,0,720],NAVY);
+  box(0,594,1280,6,0,AQUA);
+  let x=36;
+  for(const [key,label,w,advance] of [['WASD','DRIVE',89,208],['SPACE','ITEM',88,191],['P','PAUSE',39,163]]){
+    box(x,640,w,37,8,'#304469',MIST,2);
+    text(key,x+w/2,658,18,FOAM,'center');
+    text(label,x+w+13,658,18,FOAM);
+    x+=advance;
+  }
+  line([614,629,614,688],'#385275',2);
+  text('OR ARROW KEYS',642,646,15,MIST);
+  text('HOLD MOUSE TO DRIVE',642,671,15,MIST);
+  poly([865,720,926,596,1280,596,1280,720],'#1b3453');
+  checker(940,628,5,3,6,FOAM,'#1b3453');
+  text('3 LAPS',984,638,16,SUN);
+  text('CORAL COVE',933,672,23,FOAM,'left',1000,.14);
+  map(1110,616,133);
+}
+function hud(s) {
+  const k=s.player, pos=order(s).indexOf(k)+1;
+  plate(24,23,269,84,19);
+  text(pos,51,66,65,SUN,'center',1000,.14);
+  text(ordinal(pos),82,49,22,SUN,'left',1000,.14);
+  text('/ 6',80,81,21,FOAM,'left',900,.1);
+  line([132,41,123,89],'#436081',2);
+  checker(150,51,4,3,8);
+  text('LAP',196,49,16,MIST,'left',900,.12);
+  text(lap(k)+' / '+LAPS,193,78,29,FOAM,'left',1000,.12);
+  plate(533,24,214,51,24);
+  dot(561,51,10,null,AQUA,2.4);
+  line([558,36,564,36],AQUA,3);line([561,45,561,51,566,52],AQUA,2);
+  text(clock(s.clock),654,49,23,FOAM,'center',900,.08);
+  plate(936,23,201,83);
+  itemIcon(k.item,973,65,1.21);
+  text(ITEM_NAMES[k.item],1008,51,16,k.item?SUN:MIST,'left',1000,.09);
+  box(1008,69,68,22,5,'#30496a','#829fbb',1);
+  text('SPACE',1042,80,13,FOAM,'center');
+  place(30,550);
+  box(0,0,218,145,25,'#091b38c9','#ffffffb0',2.6);
+  map(23,16,172,s);pop();
+  const speed=Math.round(k.speed*.48);
+  place(1150,641);
+  plate(-96,-46,197,97,19);
+  text(speed,10,-9,48,FOAM,'right',1000,.15);
+  text('KM/H',23,-3,16,AQUA,'left',900,.12);
+  for(let i=0;i<16;i++){
+    const xx=i*10.3-80;
+    poly([xx,19,xx+8,19,xx+5,33,xx-3,33],speed>i*15?i>12?'#ff5964':i>9?SUN:AQUA:'#304566');
+  }
+  pop();
+}
+function signals(s,view) {
+  const x=view.x,y=view.y;
+  place(x,y-63);
+  poly([-32,-15,32,-15,29,14,8,14,0,23,-8,14,-29,14],SUN,INK,3.8);
+  text('YOU',0,0,17,INK,'center',1000,.12); pop();
+  if(s.countdown>0 || s.clock<.82) {
+    const count=Math.ceil(s.countdown);
+    place(640,174);
+    text(count||'GO!',0,5,92,INK,'center',1000,.14,14);
+    text(count||'GO!',0,-3,92,count?SUN:AQUA,'center',1000,.14,10);
+    if(s.early)text(count?'FALSE START':'STALLED',0,65,21,'#ffdb40','center',900,0,6);
+    pop();
+  } else {
+    const warning=s.player.stun?'STALLED':Math.abs(s.player.lane)>ROAD?'OFF TRACK':s.noticeTime?s.notice:'';
+    if(warning)text(warning,640,125,25,SUN,'center',1000,.14,7);
+  }
+}
+function pause(hot) {
+  box(0,0,1280,720,0,'#071735ae');
+  plate(391,173,498,372,25);
+  text('PAUSED',640,242,55,FOAM,'center',1000,.15);
+  text('WASD  /  ARROWS     DRIVE',640,320,19,MIST,'center');
+  text('SPACE  /  CLICK     USE ITEM',640,359,19,MIST,'center');
+  prompt(640,457,332,'RESUME',hot);
+}
+const confetti=createRandom(227);
+const flakes=Array.from({length:122},()=>[confetti()*1280,confetti()*720,confetti()*6]);
+function results(s,hot) {
+  const sorted=order(s), pos=sorted.indexOf(s.player)+1;
+  box(0,0,1280,720,0,'#061737b8');
+  for(const [x,y,a] of flakes){
+    place(x,y,a); box(0,0,7,16,1,[AQUA,SUN,'#ff5465',FOAM,'#ff8dcc'][Math.floor(x)%5]);pop();
+  }
+  plate(302,91,676,488,29);
+  text(pos===1?'YOU WIN':'FINISH — #'+pos,640,85,78,SUN,'center',1000,.15,12);
+  text('CORAL COVE     /     3 LAPS',640,151,18,AQUA,'center',900,.1);
+  for(const [label,x] of [['POS',361],['DRIVER',473],['TIME',832]])text(label,x,201,15,MIST,'center');
+  sorted.forEach((k,i)=>{
+    const y=246+i*54;
+    box(327,y-24,626,47,10,k.id?'#203456':SUN);
+    const color=k.id?FOAM:INK;
+    text(i+1,363,y,23,color,'center',1000,.1);
+    dot(414,y,12,k.color,INK,2);
+    text(k.name.toUpperCase(),444,y,22,color,'left',1000,.1);
+    if(!k.id)text('YOU',664,y,16,INK,'right');
+    text(clock(k.time),903,y,22,color,'right',900,.06);
+  });
+  prompt(640,643,394,'ENTER TO RACE AGAIN',hot);
+}
+export function camera(s) {
+  const k=s.player, ready=s.countdown>0;
+  const blend=ready?0:Math.min(1,s.clock/1.3);
+  const angle=at(k.progress+3).angle;
+  const rotation=-angle-Math.PI/2+.46-.32*blend;
+  const zoom=1.28-blend*.18-k.speed*.00022;
+  const x=485+blend*126,y=440+blend*33;
+  return {cx:k.x,cy:k.y,x,y,rotation,zoom,radius:Math.hypot(1280-x,y)/zoom+94};
+}
 export function createRenderer(canvas) {
-  const context = canvas.getContext('2d');
-  const view = { scale: 1, x: 0, y: 0 };
-  const scoreLabel = cachedLabel('Score ');
-  const levelLabel = cachedLabel('Level ');
-  const finalLabel = cachedLabel('Score ');
-  const bestLabel = cachedLabel('Best ');
-
-  function resize() {
-    const ratio = window.devicePixelRatio || 1;
-    const width = Math.round(window.innerWidth * ratio);
-    const height = Math.round(window.innerHeight * ratio);
-    canvas.width = width;
-    canvas.height = height;
-    view.scale = Math.min(width / FIELD.width, height / FIELD.height);
-    view.x = (width - FIELD.width * view.scale) / 2;
-    view.y = (height - FIELD.height * view.scale) / 2;
+  bind(canvas.getContext('2d',{alpha:false}));
+  let hover='';
+  function resize(){
+    const scale=Math.min(innerWidth/1280,innerHeight/720);
+    canvas.style.width=1280*scale+'px'; canvas.style.height=720*scale+'px';
+    canvas.style.margin='auto';
   }
-
-  const fonts = new Map();
-  function text(value, x, y, size, color, align) {
-    if (!fonts.has(size)) fonts.set(size, `${size}px ${FONT}`);
-    context.font = fonts.get(size);
-    context.fillStyle = color;
-    context.textAlign = align;
-    context.fillText(value, x, y);
+  function hit(x,y,screen) {
+    if(Math.hypot(x-1230,y-49)<26)return 'mute';
+    if(screen==='play'&&Math.hypot(x-1173,y-49)<26)return 'pause';
+    if(screen==='play')return x>930&&x<1140&&y<110?'item':'road';
+    return 'confirm';
   }
-
-  function drawField(state) {
-    context.fillStyle = PALETTE.sky;
-    context.fillRect(0, 0, FIELD.width, FIELD.height);
-    context.fillStyle = PALETTE.ground;
-    context.fillRect(0, FIELD.groundY, FIELD.width, FIELD.height - FIELD.groundY);
-
-    const items = state.items;
-    for (let index = 0; index < items.length; index += 1) {
-      const item = items[index];
-      if (!item.active) continue;
-      if (item.kind === KIND_COIN) {
-        context.fillStyle = PALETTE.coin;
-        context.beginPath();
-        context.arc(item.x + item.width / 2, item.y + item.height / 2, item.width / 2, 0, Math.PI * 2);
-        context.fill();
-      } else {
-        context.fillStyle = PALETTE.block;
-        context.fillRect(item.x, item.y, item.width, item.height);
+  function draw(s,screen,muted) {
+    c.setTransform(1,0,0,1,0,0);
+    if(screen==='title') title(hover==='confirm');
+    else {
+      const view=camera(s);
+      const t=s.clock+3-s.countdown;
+      place(view.x,view.y,view.rotation,view.zoom);
+      c.translate(-view.cx,-view.cy);
+      drawIsland(view,t);drawRacers(s,view,t);pop();
+      if(screen==='end')results(s,hover==='confirm');
+      else {
+        hud(s);signals(s,view);
+        if(screen==='paused')pause(hover==='confirm');
+        else buttonIcon(1173,49,'pause',false,hover==='pause');
       }
     }
-
-    const player = state.player;
-    // Blink while invulnerable after a hit: hidden on every other tenth of a second.
-    if (player.invulnerable === 0 || Math.floor(player.invulnerable * 10) % 2 === 1) {
-      context.fillStyle = PALETTE.player;
-      context.fillRect(player.x, player.y, player.width, player.height);
-    }
+    buttonIcon(1230,49,'sound',muted,hover==='mute');
   }
-
-  function drawHud(state) {
-    context.textBaseline = 'top';
-    text(scoreLabel(state.score), 24, 20, 28, PALETTE.text, 'left');
-    text(levelLabel(state.level), FIELD.width / 2, 20, 28, PALETTE.text, 'center');
-    const firstLife = FIELD.width - 24 - LIVES * (LIFE_SIZE + LIFE_GAP) + LIFE_GAP;
-    text('Lives', firstLife - 12, 20, 28, PALETTE.text, 'right');
-    for (let life = 0; life < LIVES; life += 1) {
-      context.fillStyle = life < state.lives ? PALETTE.player : PALETTE.ground;
-      context.fillRect(firstLife + life * (LIFE_SIZE + LIFE_GAP), 24, LIFE_SIZE, LIFE_SIZE);
-    }
-  }
-
-  function drawPanel(title, lines, prompt) {
-    const height = PANEL.top + lines.length * PANEL.line + PANEL.bottom;
-    const x = (FIELD.width - PANEL.width) / 2;
-    const y = (FIELD.height - height) / 2;
-    context.fillStyle = PALETTE.panel;
-    context.fillRect(x, y, PANEL.width, height);
-    context.textBaseline = 'alphabetic';
-    text(title, FIELD.width / 2, y + 78, 48, PALETTE.text, 'center');
-    for (let index = 0; index < lines.length; index += 1) {
-      text(lines[index], FIELD.width / 2, y + PANEL.top + index * PANEL.line, 22, PALETTE.muted, 'center');
-    }
-    text(prompt, FIELD.width / 2, y + height - 40, 24, PALETTE.coin, 'center');
-  }
-
-  const TITLE_LINES = ['Dodge the red blocks. Catch the gold coins.', 'Move with ← → or A D.  Pause with P.', ''];
-  const PAUSED_LINES = ['The blocks will wait for you.'];
-  const OVER_LINES = ['', ''];
-
-  /** Paint one frame: the field, then the HUD or a panel for the screen the game is on. */
-  function draw(state, screen, best) {
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.fillStyle = PALETTE.backdrop;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
-    drawField(state);
-    if (screen === SCREEN_TITLE) {
-      TITLE_LINES[2] = bestLabel(best);
-      drawPanel('Block Dodger', TITLE_LINES, 'Press Space or click to start');
-      return;
-    }
-    drawHud(state);
-    if (screen === SCREEN_PAUSED) drawPanel('Paused', PAUSED_LINES, 'Press P to resume');
-    else if (screen === SCREEN_OVER) {
-      OVER_LINES[0] = finalLabel(state.score);
-      OVER_LINES[1] = bestLabel(best);
-      drawPanel('Game over', OVER_LINES, 'Press Space or click to play again');
-    }
-  }
-
-  resize();
-  window.addEventListener('resize', resize);
-  return { draw };
+  resize();window.addEventListener('resize',resize);
+  return {draw,hit,hover(t){hover=t;canvas.style.cursor=t==='road'?'crosshair':'pointer';}};
 }
