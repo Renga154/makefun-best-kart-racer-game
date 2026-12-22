@@ -61,7 +61,7 @@ export function createWorld(random) {
     let gas = input.gas, brake = input.brake, turn = input.steer || 0;
     let target = MAX_SPEED;
     if (bot) {
-      const band = clamp((state.player.progress-k.progress)*UNIT*.027, -27, 31);
+      const band = clamp((state.player.progress-k.progress)*UNIT*.04, -35, 39);
       const offset = 43*Math.sin(state.clock*.9+k.phase) + (k.id-3)*27;
       const aim = at(k.progress+6.7,offset);
       turn = clamp(angleDiff(Math.atan2(aim.y-k.y,aim.x-k.x)-k.angle)*4, -1, 1);
@@ -82,7 +82,7 @@ export function createWorld(random) {
     k.steer += (turn-k.steer)*Math.min(1,dt*11);
     const grip = Math.min(1,k.speed/84);
     // A small self-aligning torque helps a released wheel settle after a bend.
-    const align = bot ? 0 : (1-Math.abs(k.steer)) * (input.pointer ? .2 : 1.45);
+    const align = bot ? 0 : (1-Math.abs(k.steer)) * (input.pointer ? .2 : 1.72);
     k.angle += (k.steer*(k.boost ? 2.68 : 2.38) + angleDiff(k.tangent-k.angle)*align)*dt*grip;
     k.slide += (k.steer*k.speed*.00052-k.slide)*dt*6;
     const heading = k.angle-k.slide;
@@ -148,7 +148,7 @@ export function createWorld(random) {
       box.cooldown=3.3;
       const r = random();
       k.item = r < .41 ? TURBO : r < .75 || k.shield ? SLICK : AEGIS;
-      k.deploy = .6+random()*1.7;
+      k.deploy = .85+random()*2.1;
       spray(box,15,['#fff','#6fffff','#ffdb42'],176);
       if (!k.id) { notice(ITEM_NAMES[k.item],.8); state.events.push('pickup'); }
       break;
@@ -174,7 +174,8 @@ export function createWorld(random) {
     if (state.countdown>0) {
       const prior=Math.ceil(state.countdown);
       if (input.gas || input.pointer) state.early=true;
-      state.countdown=decay(state.countdown,dt);
+      state.countdown=state.countdown<=dt+1e-8?0:state.countdown-dt;
+      if(Math.abs(state.countdown-Math.round(state.countdown))<1e-8)state.countdown=Math.round(state.countdown);
       if (Math.ceil(state.countdown)!==prior) state.events.push(state.countdown ? 'beep' : 'go');
       if (!state.countdown && state.early) state.player.stun=.72;
       return;

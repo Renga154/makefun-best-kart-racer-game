@@ -88,6 +88,11 @@ export function drawKart(k,x,y,angle,scale,t) {
     dot(sign*11,-10,4.4,k.stripe,INK,1.6);
     oval(sign*10,4,5,8,k.color,INK,1.2);
   }
+  if(!k.id){
+    place(-8,7,.58+.16*Math.sin(t*24)*Math.min(1,k.speed/120));
+    path('M0 0 Q-7 1 -5 10 L-8 18 L-2 15 L1 19 Q6 12 2 4Z',SUN,INK,1.5);
+    line([-2,4,-3,10],'#ff9418',1.4);pop();
+  }
   // Helmet, chin guard, tinted visor and helmet stripe.
   place(k.steer*1.9,-1,k.steer*.2);
   dot(0,1,14.7,k.shade,INK,2.4);
@@ -95,6 +100,9 @@ export function drawKart(k,x,y,angle,scale,t) {
   path('M-3 -13 Q-6 -3 -4 12 L4 12 Q6 -3 3 -13Z',k.stripe);
   path('M-13 -4 Q-12 -16 0 -16 Q12 -16 13 -4 Q0 -11 -13 -4Z','#102a50',INK,1.6);
   path('M-10 -8 Q-4 -17 6 -12 Q-4 -12 -10 -8','#5eebff');
+  if(!k.id)for(const sign of [-1,1]) {
+    dot(sign*12,-2,3.7,'#ae572a',INK,1.5);dot(sign*12,-2,1.8,'#ffaf78');
+  }
   oval(-7,1,2.8,4,'#ffffffb8'); line([-8,10,-6,11],'#ffffff77',1.7);pop();
   box(-19,18,38,9,2,k.shade,INK,2);
   box(-18,17,36,6,1.5,k.color,INK,1.1);
@@ -126,5 +134,5 @@ export function drawRacers(state,view,t) {
     c.globalAlpha=Math.min(1,p.life*4);dot(p.x,p.y,p.size,p.color);
   }
   c.globalAlpha=1;
-  for(const k of [...state.karts].reverse())if(!k.time&&near(k))drawKart(k,k.x,k.y,k.angle,1,t);
+  for(const k of [...state.karts].reverse())if(!k.time&&near(k))drawKart(k,k.x,k.y,k.angle,1.16,t);
 }

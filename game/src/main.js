@@ -7,7 +7,7 @@ import { camera, createRenderer } from './render.js';
 import { stageShot } from './shots.js';
 
 const params=new URLSearchParams(location.search);
-const seed=Number.parseInt(params.get('seed')??'',10);
+const seed=Number.parseInt(params.get('seed')??(params.has('shot')?'1':''),10);
 const world=createWorld(createRandom(Number.isInteger(seed)?seed:Math.floor(Math.random()*4294967296)));
 const state=world.state;
 const canvas=document.getElementById('game');
